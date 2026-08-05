@@ -63,10 +63,10 @@ func TestVacuumStatements(t *testing.T) {
 	}
 }
 
-func TestRunWithJSON(t *testing.T) {
+func TestRunWithText(t *testing.T) {
 	r := &fakeRunner{outputs: []string{"40\n12\n4096\n", "", "40\n2\n4096\n"}}
 	var buf bytes.Buffer
-	if err := runWith(r, "app.db", 10, &buf); err != nil {
+	if err := runWith(r, "app.db", 10, false, &buf); err != nil {
 		t.Fatalf("runWith returned error: %v", err)
 	}
 	text := buf.String()
@@ -75,5 +75,20 @@ func TestRunWithJSON(t *testing.T) {
 	}
 	if len(r.calls) != 3 {
 		t.Fatalf("expected 3 sqlite3 calls, got %d", len(r.calls))
+	}
+}
+
+func TestRunWithJSON(t *testing.T) {
+	r := &fakeRunner{outputs: []string{"40\n12\n4096\n", "", "40\n2\n4096\n"}}
+	var buf bytes.Buffer
+	if err := runWith(r, "app.db", 10, true, &buf); err != nil {
+		t.Fatalf("runWith returned error: %v", err)
+	}
+	text := buf.String()
+	if !strings.Contains(text, "\"bytes_reclaimed\": 40960") {
+		t.Fatalf("unexpected json report: %q", text)
+	}
+	if !strings.Contains(text, "\"mode\": \"incremental\"") {
+		t.Fatalf("missing mode in json report: %q", text)
 	}
 }

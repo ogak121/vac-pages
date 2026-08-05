@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -35,7 +36,7 @@ func buildReport(db string, pages int, before, after Stats) report {
 	}
 }
 
-func runWith(r Runner, db string, pages int, out io.Writer) error {
+func runWith(r Runner, db string, pages int, asJSON bool, out io.Writer) error {
 	before, err := ReadStats(r, db)
 	if err != nil {
 		return err
@@ -48,6 +49,11 @@ func runWith(r Runner, db string, pages int, out io.Writer) error {
 		return err
 	}
 	rep := buildReport(db, pages, before, after)
+	if asJSON {
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		return enc.Encode(rep)
+	}
 	label := "full"
 	if pages > 0 {
 		label = fmt.Sprintf("incremental (%d pages)", pages)
@@ -62,8 +68,9 @@ func runWith(r Runner, db string, pages int, out io.Writer) error {
 
 func main() {
 	pages := flag.Int("pages", 0, "free at most this many pages (0 runs a full VACUUM)")
+	asJSON := flag.Bool("json", false, "print the report as JSON")
 	flag.Usage = func() {
-		fmt.Fprintln(flag.CommandLine.Output(), "usage: vac <app.db> [--pages N]")
+		fmt.Fprintln(flag.CommandLine.Output(), "usage: vac <app.db> [--pages N] [--json]")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -75,7 +82,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "vac: --pages must be zero or positive")
 		os.Exit(2)
 	}
-	if err := runWith(execRunner{}, flag.Arg(0), *pages, os.Stdout); err != nil {
+	if err := runWith(execRunner{}, flag.Arg(0), *pages, *asJSON, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "vac:", err)
 		os.Exit(1)
 	}
